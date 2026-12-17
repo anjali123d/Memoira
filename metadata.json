@@ -1,0 +1,6 @@
+{
+  "name": "My Little Diary",
+  "description": "An offline-first aesthetic pastel scrapbook and personal journal with app lock, local media, offline PNG/PDF export, theme extraction, and encrypted backups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

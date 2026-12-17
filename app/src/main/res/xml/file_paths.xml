@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="diary_media"
+        path="diary_media/" />
+    <files-path
+        name="diary_wallpapers"
+        path="diary_wallpapers/" />
+    <cache-path
+        name="diary_exports"
+        path="exports/" />
+    <cache-path
+        name="camera_captures"
+        path="camera/" />
+</paths>
