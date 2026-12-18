@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -30,6 +32,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,6 +76,20 @@ import com.example.ui.theme.LocalDiaryColors
 import com.example.ui.theme.LocalDiaryFonts
 import java.io.File
 
+@DrawableRes
+fun WallpaperPreset.drawableResId(): Int? = when (this) {
+    WallpaperPreset.FLORAL_LAVENDER -> R.drawable.img_wallpaper_floral
+    WallpaperPreset.DREAMY_CLOUDS -> R.drawable.img_wallpaper_dreamy
+    WallpaperPreset.STRAWBERRY_RIBBON -> R.drawable.wp_strawberry_ribbon
+    WallpaperPreset.AVOCADO_GARDEN -> R.drawable.wp_avocado_garden
+    WallpaperPreset.CRIMSON_BLOSSOM -> R.drawable.wp_crimson_blossom
+    WallpaperPreset.BLUSH_HEARTS -> R.drawable.wp_blush_hearts
+    WallpaperPreset.COASTAL_SHELL -> R.drawable.wp_coastal_shell
+    WallpaperPreset.CHERRY_VELVET -> R.drawable.wp_cherry_velvet
+    WallpaperPreset.LAVENDER_HILLS -> R.drawable.wp_lavender_hills
+    else -> null
+}
+
 @Composable
 fun DiaryWallpaperBackdrop(
     appearance: AppearanceSettings,
@@ -80,7 +98,8 @@ fun DiaryWallpaperBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val diaryColors = LocalDiaryColors.current
-    val alpha = appearance.wallpaperOpacity
+    val alpha = appearance.wallpaperOpacity.coerceIn(0.15f, 1.0f)
+    val drawableRes = appearance.wallpaperPreset.drawableResId()
 
     Box(
         modifier = modifier
@@ -89,17 +108,17 @@ fun DiaryWallpaperBackdrop(
                 Brush.verticalGradient(
                     colors = listOf(
                         diaryColors.cream,
-                        diaryColors.peach.copy(alpha = 0.25f),
+                        diaryColors.softPink.copy(alpha = 0.28f),
+                        diaryColors.lavender.copy(alpha = 0.24f),
                         diaryColors.cream
                     )
                 )
             )
     ) {
-        when (appearance.wallpaperPreset) {
-            WallpaperPreset.PLAIN_CREAM -> Unit
-            WallpaperPreset.FLORAL_LAVENDER -> {
+        when {
+            drawableRes != null -> {
                 Image(
-                    painter = painterResource(id = R.drawable.img_wallpaper_floral),
+                    painter = painterResource(id = drawableRes),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -107,17 +126,7 @@ fun DiaryWallpaperBackdrop(
                         .alpha(alpha)
                 )
             }
-            WallpaperPreset.DREAMY_CLOUDS -> {
-                Image(
-                    painter = painterResource(id = R.drawable.img_wallpaper_dreamy),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(alpha)
-                )
-            }
-            WallpaperPreset.POLKA_DOTS -> {
+            appearance.wallpaperPreset == WallpaperPreset.POLKA_DOTS -> {
                 Canvas(modifier = Modifier.fillMaxSize().alpha(alpha)) {
                     val step = 36.dp.toPx()
                     var row = 0
@@ -140,15 +149,15 @@ fun DiaryWallpaperBackdrop(
                     }
                 }
             }
-            WallpaperPreset.PASTEL_GINGHAM -> {
-                Canvas(modifier = Modifier.fillMaxSize().alpha(alpha * 0.7f)) {
+            appearance.wallpaperPreset == WallpaperPreset.PASTEL_GINGHAM -> {
+                Canvas(modifier = Modifier.fillMaxSize().alpha(alpha * 0.78f)) {
                     val band = 32.dp.toPx()
                     var x = 0f
                     var i = 0
                     while (x < size.width) {
                         if (i % 2 == 0) {
                             drawRect(
-                                color = diaryColors.softPink.copy(alpha = 0.45f),
+                                color = diaryColors.softPink.copy(alpha = 0.55f),
                                 topLeft = Offset(x, 0f),
                                 size = androidx.compose.ui.geometry.Size(band, size.height)
                             )
@@ -161,7 +170,7 @@ fun DiaryWallpaperBackdrop(
                     while (y < size.height) {
                         if (j % 2 == 0) {
                             drawRect(
-                                color = diaryColors.lavender.copy(alpha = 0.38f),
+                                color = diaryColors.lavender.copy(alpha = 0.45f),
                                 topLeft = Offset(0f, y),
                                 size = androidx.compose.ui.geometry.Size(size.width, band)
                             )
@@ -171,7 +180,7 @@ fun DiaryWallpaperBackdrop(
                     }
                 }
             }
-            WallpaperPreset.STARLIGHT -> {
+            appearance.wallpaperPreset == WallpaperPreset.STARLIGHT -> {
                 Canvas(modifier = Modifier.fillMaxSize().alpha(alpha)) {
                     val step = 54.dp.toPx()
                     var row = 0
@@ -180,7 +189,7 @@ fun DiaryWallpaperBackdrop(
                         var x = if (row % 2 == 0) 24.dp.toPx() else 50.dp.toPx()
                         var col = 0
                         while (x < size.width) {
-                            val starColor = if ((row + col) % 2 == 0) diaryColors.lavender else diaryColors.softBrown.copy(alpha = 0.55f)
+                            val starColor = if ((row + col) % 2 == 0) diaryColors.lavender else diaryColors.softBrown.copy(alpha = 0.6f)
                             val r = 5.dp.toPx()
                             drawLine(starColor, Offset(x - r, y), Offset(x + r, y), strokeWidth = 1.8.dp.toPx())
                             drawLine(starColor, Offset(x, y - r), Offset(x, y + r), strokeWidth = 1.8.dp.toPx())
@@ -192,7 +201,7 @@ fun DiaryWallpaperBackdrop(
                     }
                 }
             }
-            WallpaperPreset.CUSTOM_LOCAL -> {
+            appearance.wallpaperPreset == WallpaperPreset.CUSTOM_LOCAL -> {
                 val wpFile = appearance.customWallpaperFileName?.let { mediaStorage.getWallpaperFile(it) }
                 if (wpFile != null && wpFile.exists()) {
                     AsyncImage(
@@ -214,6 +223,25 @@ fun DiaryWallpaperBackdrop(
 }
 
 @Composable
+fun BoutiqueCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val diaryColors = LocalDiaryColors.current
+    val fill = containerColor ?: diaryColors.cream.copy(alpha = 0.90f)
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = fill),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, diaryColors.softPink.copy(alpha = 0.75f), RoundedCornerShape(24.dp)),
+        content = content
+    )
+}
+
+@Composable
 fun NotebookPaperSurface(
     paperStyle: PaperStyle,
     modifier: Modifier = Modifier,
@@ -222,14 +250,14 @@ fun NotebookPaperSurface(
 ) {
     val diaryColors = LocalDiaryColors.current
     val lineColor = diaryColors.softBrown.copy(alpha = 0.16f)
-    val marginPink = diaryColors.softPink.copy(alpha = 0.85f)
+    val marginPink = diaryColors.softPink.copy(alpha = 0.9f)
 
     Box(
         modifier = modifier
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(cornerRadius), spotColor = diaryColors.softBrown.copy(alpha = 0.18f))
+            .shadow(elevation = 4.dp, shape = RoundedCornerShape(cornerRadius), spotColor = diaryColors.softBrown.copy(alpha = 0.22f))
             .clip(RoundedCornerShape(cornerRadius))
-            .background(diaryColors.cream)
-            .border(1.dp, diaryColors.softPink.copy(alpha = 0.9f), RoundedCornerShape(cornerRadius))
+            .background(diaryColors.cream.copy(alpha = 0.92f))
+            .border(1.dp, diaryColors.softPink.copy(alpha = 0.85f), RoundedCornerShape(cornerRadius))
             .drawBehind {
                 when (paperStyle) {
                     PaperStyle.LINED -> {
@@ -377,7 +405,7 @@ fun PolaroidMediaCard(
                 .width(56.dp)
                 .height(16.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(diaryColors.softPink.copy(alpha = 0.88f))
+                .background(diaryColors.softPink.copy(alpha = 0.9f))
                 .border(0.6.dp, diaryColors.softBrown.copy(alpha = 0.25f), RoundedCornerShape(3.dp))
         )
     }
@@ -461,7 +489,7 @@ fun MoodBadge(
         MoodOption.HAPPY, MoodOption.EXCITED -> diaryColors.softPink
         MoodOption.DREAMY, MoodOption.REFLECTIVE -> diaryColors.lavender
         MoodOption.COZY, MoodOption.GRATEFUL -> diaryColors.peach
-        MoodOption.CALM, MoodOption.BLUE -> diaryColors.lavender.copy(alpha = 0.75f)
+        MoodOption.CALM, MoodOption.BLUE -> diaryColors.lavender.copy(alpha = 0.8f)
     }
     Surface(
         shape = RoundedCornerShape(50),
@@ -495,7 +523,7 @@ fun FooterCredit(modifier: Modifier = Modifier) {
         textAlign = TextAlign.Center,
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(vertical = 6.dp)
     )
 }
 

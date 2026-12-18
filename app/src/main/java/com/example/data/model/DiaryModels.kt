@@ -103,6 +103,12 @@ data class DiaryEntry(
     val stickers: List<StickerPlacement>
 )
 
+data class CuratedImageTheme(
+    val palette: DiaryThemePalette,
+    val wallpaper: WallpaperPreset,
+    val subtitle: String
+)
+
 data class DiaryThemePalette(
     val id: String,
     val name: String,
@@ -163,13 +169,121 @@ data class DiaryThemePalette(
                 isCustom = false
             )
         )
+
+        val CuratedImageThemes = listOf(
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_strawberry_ribbon",
+                    name = "Strawberry Ribbon",
+                    softPinkHex = "#FAD5DC",
+                    lavenderHex = "#E4EEDB",
+                    creamHex = "#FFF8F5",
+                    peachHex = "#FCE5DF",
+                    softBrownHex = "#8B575C",
+                    darkTextHex = "#4B2B32"
+                ),
+                wallpaper = WallpaperPreset.STRAWBERRY_RIBBON,
+                subtitle = "Berries & silk bows"
+            ),
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_avocado_garden",
+                    name = "Matcha Avocado",
+                    softPinkHex = "#D8E4C4",
+                    lavenderHex = "#F4EFC8",
+                    creamHex = "#FAF9EE",
+                    peachHex = "#E6EED4",
+                    softBrownHex = "#68734B",
+                    darkTextHex = "#2E3820"
+                ),
+                wallpaper = WallpaperPreset.AVOCADO_GARDEN,
+                subtitle = "Sage & daisies"
+            ),
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_crimson_blossom",
+                    name = "Crimson Blossom",
+                    softPinkHex = "#F2D5D8",
+                    lavenderHex = "#EFE3D8",
+                    creamHex = "#FDF9F6",
+                    peachHex = "#F7E2DF",
+                    softBrownHex = "#8F4A54",
+                    darkTextHex = "#4A2129"
+                ),
+                wallpaper = WallpaperPreset.CRIMSON_BLOSSOM,
+                subtitle = "Gold & rose petals"
+            ),
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_blush_hearts",
+                    name = "Blush Hearts",
+                    softPinkHex = "#F2CECC",
+                    lavenderHex = "#EADCE0",
+                    creamHex = "#FCF6F3",
+                    peachHex = "#F6DFD9",
+                    softBrownHex = "#8C4E4C",
+                    darkTextHex = "#4A2628"
+                ),
+                wallpaper = WallpaperPreset.BLUSH_HEARTS,
+                subtitle = "Warm heart swirl"
+            ),
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_coastal_shell",
+                    name = "Coastal Seashell",
+                    softPinkHex = "#D4EBFA",
+                    lavenderHex = "#E0EFFA",
+                    creamHex = "#F7FBFF",
+                    peachHex = "#E5F3FC",
+                    softBrownHex = "#486C8A",
+                    darkTextHex = "#1E3852"
+                ),
+                wallpaper = WallpaperPreset.COASTAL_SHELL,
+                subtitle = "Sky & starfish"
+            ),
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_cherry_velvet",
+                    name = "Cherry Velvet",
+                    softPinkHex = "#EDD2D6",
+                    lavenderHex = "#F5E7DA",
+                    creamHex = "#FFF9F1",
+                    peachHex = "#F7E3D7",
+                    softBrownHex = "#7E2E39",
+                    darkTextHex = "#42161E"
+                ),
+                wallpaper = WallpaperPreset.CHERRY_VELVET,
+                subtitle = "Velvet bows & cream"
+            ),
+            CuratedImageTheme(
+                palette = DiaryThemePalette(
+                    id = "curated_lavender_hills",
+                    name = "Lavender Hills",
+                    softPinkHex = "#F2D9E3",
+                    lavenderHex = "#E3DAF0",
+                    creamHex = "#FAF7FC",
+                    peachHex = "#F0E2D1",
+                    softBrownHex = "#75607D",
+                    darkTextHex = "#3E2F46"
+                ),
+                wallpaper = WallpaperPreset.LAVENDER_HILLS,
+                subtitle = "Blush & gold trees"
+            )
+        )
     }
 }
 
 enum class WallpaperPreset(val displayName: String) {
     PLAIN_CREAM("Warm Cream Paper"),
-    FLORAL_LAVENDER("Pressed Lavender & Blossoms"),
-    DREAMY_CLOUDS("Pastel Gingham & Clouds"),
+    FLORAL_LAVENDER("Pressed Lavender"),
+    DREAMY_CLOUDS("Dreamy Clouds"),
+    STRAWBERRY_RIBBON("Strawberry Ribbon"),
+    AVOCADO_GARDEN("Matcha Avocado"),
+    CRIMSON_BLOSSOM("Crimson Blossom"),
+    BLUSH_HEARTS("Blush Hearts"),
+    COASTAL_SHELL("Coastal Seashell"),
+    CHERRY_VELVET("Cherry Velvet"),
+    LAVENDER_HILLS("Lavender Hills"),
     POLKA_DOTS("Pastel Polka Dots"),
     PASTEL_GINGHAM("Soft Gingham"),
     STARLIGHT("Dainty Starlight"),
@@ -177,7 +291,7 @@ enum class WallpaperPreset(val displayName: String) {
 
     companion object {
         fun fromString(value: String?): WallpaperPreset =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: PLAIN_CREAM
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: FLORAL_LAVENDER
     }
 }
 
@@ -240,9 +354,9 @@ data class SecuritySettings(
 
 data class AppearanceSettings(
     val activePalette: DiaryThemePalette = DiaryThemePalette.DefaultPastel,
-    val wallpaperPreset: WallpaperPreset = WallpaperPreset.PLAIN_CREAM,
+    val wallpaperPreset: WallpaperPreset = WallpaperPreset.FLORAL_LAVENDER,
     val customWallpaperFileName: String? = null,
-    val wallpaperOpacity: Float = 0.35f,
+    val wallpaperOpacity: Float = 0.72f,
     val displayFont: DisplayFontChoice = DisplayFontChoice.PLAYFAIR_DISPLAY,
     val cursiveFont: CursiveFontChoice = CursiveFontChoice.DANCING_SCRIPT,
     val bodyFont: BodyFontChoice = BodyFontChoice.QUICKSAND

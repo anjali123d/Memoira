@@ -251,6 +251,15 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun applyThemeWithWallpaper(palette: DiaryThemePalette, wallpaper: WallpaperPreset) {
+        viewModelScope.launch {
+            repository.setActivePalette(palette)
+            val opacity = appearance.value.wallpaperOpacity.coerceAtLeast(0.70f)
+            repository.setWallpaper(wallpaper, appearance.value.customWallpaperFileName, opacity)
+            _statusMessage.value = "Applied \"${palette.name}\" theme & wallpaper."
+        }
+    }
+
     fun saveCustomPalette(palette: DiaryThemePalette) {
         viewModelScope.launch {
             repository.saveCustomTheme(palette, activateImmediately = true)

@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -53,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -71,8 +75,8 @@ import com.example.data.model.DiaryEntry
 import com.example.data.model.MediaType
 import com.example.data.model.MoodOption
 import com.example.ui.DiaryFilterState
+import com.example.ui.components.BoutiqueCard
 import com.example.ui.components.CuteWashiDivider
-import com.example.ui.components.FooterCredit
 import com.example.ui.components.MoodBadge
 import com.example.ui.components.NotebookPaperSurface
 import com.example.ui.components.StickerBadge
@@ -101,6 +105,9 @@ fun DiaryHomeScreen(
     val availableTags = remember(allEntries) {
         allEntries.flatMap { it.tags }.distinct().sorted()
     }
+    val favoriteCount = remember(allEntries) { allEntries.count { it.isFavorite } }
+    val mediaCount = remember(allEntries) { allEntries.sumOf { it.media.size } }
+
     var showMoodMenu by remember { mutableStateOf(false) }
     var showCatMenu by remember { mutableStateOf(false) }
     var showTagMenu by remember { mutableStateOf(false) }
@@ -120,43 +127,72 @@ fun DiaryHomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Aesthetic Header
+            // Boutique Editorial Header Card
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "My Little Diary",
-                            fontFamily = fonts.cursive,
-                            fontSize = 32.sp,
-                            color = diaryColors.darkText
-                        )
-                        Text(
-                            text = "${allEntries.size} cherished ${if (allEntries.size == 1) "memory" else "memories"}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = diaryColors.softBrown
-                        )
-                    }
-                    if (lockEnabled) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = diaryColors.lavender,
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable(onClick = onLockNow)
-                                .testTag("lock_now_button")
-                        ) {
+                BoutiqueCard {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        diaryColors.softPink.copy(alpha = 0.45f),
+                                        diaryColors.lavender.copy(alpha = 0.35f),
+                                        diaryColors.peach.copy(alpha = 0.35f)
+                                    )
+                                )
+                            )
+                            .padding(18.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Lock, contentDescription = "Lock diary now", tint = diaryColors.darkText, modifier = Modifier.size(18.dp))
-                                Text("Lock Now", style = MaterialTheme.typography.labelLarge, color = diaryColors.darkText)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "My Little Diary",
+                                        fontFamily = fonts.cursive,
+                                        fontSize = 34.sp,
+                                        color = diaryColors.darkText
+                                    )
+                                    Text(
+                                        text = "Your private pastel scrapbook",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = diaryColors.softBrown
+                                    )
+                                }
+                                if (lockEnabled) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = diaryColors.cream,
+                                        shadowElevation = 2.dp,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .border(1.dp, diaryColors.softPink, RoundedCornerShape(50))
+                                            .clickable(onClick = onLockNow)
+                                            .testTag("lock_now_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Lock, contentDescription = "Lock diary now", tint = diaryColors.darkText, modifier = Modifier.size(16.dp))
+                                            Text("Lock", style = MaterialTheme.typography.labelLarge, color = diaryColors.darkText)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                HeaderStatPill("${allEntries.size} Pages", diaryColors.cream.copy(alpha = 0.9f))
+                                HeaderStatPill("$favoriteCount Favorites", diaryColors.softPink.copy(alpha = 0.75f))
+                                HeaderStatPill("$mediaCount Memories", diaryColors.lavender.copy(alpha = 0.75f))
                             }
                         }
                     }
@@ -178,10 +214,10 @@ fun DiaryHomeScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = diaryColors.cream,
-                        unfocusedContainerColor = diaryColors.cream.copy(alpha = 0.92f),
+                        focusedContainerColor = diaryColors.cream.copy(alpha = 0.92f),
+                        unfocusedContainerColor = diaryColors.cream.copy(alpha = 0.88f),
                         focusedBorderColor = diaryColors.softBrown,
                         unfocusedBorderColor = diaryColors.softPink
                     ),
@@ -210,6 +246,7 @@ fun DiaryHomeScreen(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
+                            containerColor = diaryColors.cream.copy(alpha = 0.9f),
                             selectedContainerColor = diaryColors.softPink,
                             selectedLabelColor = diaryColors.darkText
                         )
@@ -221,6 +258,7 @@ fun DiaryHomeScreen(
                             onClick = { showMoodMenu = true },
                             label = { Text(filterState.selectedMood?.label ?: "Mood") },
                             colors = FilterChipDefaults.filterChipColors(
+                                containerColor = diaryColors.cream.copy(alpha = 0.9f),
                                 selectedContainerColor = diaryColors.lavender,
                                 selectedLabelColor = diaryColors.darkText
                             )
@@ -251,6 +289,7 @@ fun DiaryHomeScreen(
                             onClick = { showCatMenu = true },
                             label = { Text(filterState.selectedCategory ?: "Category") },
                             colors = FilterChipDefaults.filterChipColors(
+                                containerColor = diaryColors.cream.copy(alpha = 0.9f),
                                 selectedContainerColor = diaryColors.peach,
                                 selectedLabelColor = diaryColors.darkText
                             )
@@ -282,6 +321,7 @@ fun DiaryHomeScreen(
                                 onClick = { showTagMenu = true },
                                 label = { Text(filterState.selectedTag?.let { "#$it" } ?: "Tags") },
                                 colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = diaryColors.cream.copy(alpha = 0.9f),
                                     selectedContainerColor = diaryColors.softPink,
                                     selectedLabelColor = diaryColors.darkText
                                 )
@@ -308,8 +348,13 @@ fun DiaryHomeScreen(
                     }
 
                     if (hasActiveFilter) {
-                        TextButton(onClick = onClearFilters) {
-                            Text("Reset", color = diaryColors.softBrown)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = diaryColors.cream.copy(alpha = 0.9f)
+                        ) {
+                            TextButton(onClick = onClearFilters) {
+                                Text("Reset", color = diaryColors.softBrown)
+                            }
                         }
                     }
                 }
@@ -334,11 +379,24 @@ fun DiaryHomeScreen(
                 }
             }
 
-            item {
-                Spacer(modifier = Modifier.height(64.dp))
-                FooterCredit()
-            }
+            item { Spacer(modifier = Modifier.height(64.dp)) }
         }
+    }
+}
+
+@Composable
+private fun HeaderStatPill(text: String, bgColor: Color) {
+    val diaryColors = LocalDiaryColors.current
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = bgColor
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = diaryColors.darkText,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }
 
@@ -369,8 +427,8 @@ fun DiaryScrapbookCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = diaryColors.softPink.copy(alpha = 0.85f)
+                        shape = RoundedCornerShape(12.dp),
+                        color = diaryColors.softPink.copy(alpha = 0.88f)
                     ) {
                         Text(
                             text = dateFmt.format(Date(entry.entryDateMillis)),
@@ -426,34 +484,41 @@ fun DiaryScrapbookCard(
             )
 
             if (entry.media.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     entry.media.take(3).forEach { media ->
                         val fileName = if (media.type == MediaType.VIDEO) media.thumbnailFileName else media.fileName
                         val file = fileName?.let { mediaStorage.getMediaFile(it) }
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(diaryColors.lavender.copy(alpha = 0.5f)),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.White,
+                            shadowElevation = 2.dp
                         ) {
-                            if (file != null && file.exists()) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context).data(file).crossfade(true).build(),
-                                    contentDescription = media.caption,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = if (media.type == MediaType.VIDEO) Icons.Rounded.Videocam else Icons.Rounded.PhotoLibrary,
-                                    contentDescription = null,
-                                    tint = diaryColors.softBrown
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .padding(4.dp)
+                                    .size(62.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(diaryColors.lavender.copy(alpha = 0.5f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (file != null && file.exists()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context).data(file).crossfade(true).build(),
+                                        contentDescription = media.caption,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (media.type == MediaType.VIDEO) Icons.Rounded.Videocam else Icons.Rounded.PhotoLibrary,
+                                        contentDescription = null,
+                                        tint = diaryColors.softBrown
+                                    )
+                                }
                             }
                         }
                     }
@@ -484,7 +549,7 @@ fun DiaryScrapbookCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = diaryColors.peach.copy(alpha = 0.85f)
+                    color = diaryColors.peach.copy(alpha = 0.9f)
                 ) {
                     Text(
                         text = entry.category,
@@ -516,14 +581,7 @@ private fun EmptyDiaryState(
     val diaryColors = LocalDiaryColors.current
     val fonts = LocalDiaryFonts.current
 
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = diaryColors.cream.copy(alpha = 0.94f),
-        shadowElevation = 3.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp)
-    ) {
+    BoutiqueCard {
         Column(
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -533,24 +591,28 @@ private fun EmptyDiaryState(
                 contentDescription = "Open illustrated pastel diary",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .fillMaxWidth(0.82f)
-                    .height(180.dp)
+                    .fillMaxWidth(0.86f)
+                    .height(185.dp)
                     .clip(RoundedCornerShape(20.dp))
+                    .border(2.dp, diaryColors.softPink, RoundedCornerShape(20.dp))
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = if (isFiltered) "No matching pages found" else "Your Little Diary Awaits",
-                fontFamily = fonts.display,
-                style = MaterialTheme.typography.headlineSmall,
-                color = diaryColors.darkText,
-                textAlign = TextAlign.Center
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = diaryColors.softBrown, modifier = Modifier.size(20.dp))
+                Text(
+                    text = if (isFiltered) "No matching pages found" else "Your Little Diary Awaits",
+                    fontFamily = fonts.display,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = diaryColors.darkText,
+                    textAlign = TextAlign.Center
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (isFiltered) {
                     "Try adjusting your search or clearing the mood, category, and tag filters."
                 } else {
-                    "Write your first memory, add Polaroid photos or video clips, and decorate with pastel stickers."
+                    "Capture your thoughts, Polaroid photos, and video clips in a private journal crafted just for you."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = diaryColors.softBrown,

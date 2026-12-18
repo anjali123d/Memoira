@@ -79,7 +79,7 @@ class PreferencesManager(private val context: Context) {
             activePalette = palette,
             wallpaperPreset = WallpaperPreset.fromString(prefs[Keys.WALLPAPER_PRESET]),
             customWallpaperFileName = prefs[Keys.CUSTOM_WALLPAPER_FILE]?.takeIf { it.isNotBlank() },
-            wallpaperOpacity = (prefs[Keys.WALLPAPER_OPACITY] ?: 0.35f).coerceIn(0.1f, 0.85f),
+            wallpaperOpacity = (prefs[Keys.WALLPAPER_OPACITY] ?: 0.72f).coerceIn(0.15f, 1.0f),
             displayFont = DisplayFontChoice.fromString(prefs[Keys.DISPLAY_FONT]),
             cursiveFont = CursiveFontChoice.fromString(prefs[Keys.CURSIVE_FONT]),
             bodyFont = BodyFontChoice.fromString(prefs[Keys.BODY_FONT])
@@ -123,7 +123,7 @@ class PreferencesManager(private val context: Context) {
             } else if (preset != WallpaperPreset.CUSTOM_LOCAL) {
                 // Keep previous custom file name stored or allow clearing explicitly
             }
-            prefs[Keys.WALLPAPER_OPACITY] = opacity.coerceIn(0.1f, 0.85f)
+            prefs[Keys.WALLPAPER_OPACITY] = opacity.coerceIn(0.15f, 1.0f)
         }
     }
 

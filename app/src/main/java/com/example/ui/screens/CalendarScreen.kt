@@ -25,10 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.media.MediaStorageManager
 import com.example.data.model.DiaryEntry
 import com.example.ui.DiaryViewModel
-import com.example.ui.components.FooterCredit
+import com.example.ui.components.BoutiqueCard
 import com.example.ui.theme.LocalDiaryColors
 import com.example.ui.theme.LocalDiaryFonts
 import java.text.SimpleDateFormat
@@ -126,62 +126,88 @@ fun CalendarScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Text(
-                    text = "Memory Calendar",
-                    fontFamily = fonts.cursive,
-                    fontSize = 30.sp,
-                    color = diaryColors.darkText
-                )
+                BoutiqueCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(diaryColors.softPink.copy(alpha = 0.4f), diaryColors.lavender.copy(alpha = 0.35f))
+                                )
+                            )
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = diaryColors.softBrown)
+                        Column {
+                            Text(
+                                text = "Memory Calendar",
+                                fontFamily = fonts.cursive,
+                                fontSize = 30.sp,
+                                color = diaryColors.darkText
+                            )
+                            Text(
+                                text = "Browse your journal pages by date",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = diaryColors.softBrown
+                            )
+                        }
+                    }
+                }
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = diaryColors.cream),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                BoutiqueCard {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = diaryColors.softPink.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            IconButton(onClick = {
-                                if (displayMonth == 0) {
-                                    displayMonth = 11
-                                    displayYear -= 1
-                                } else {
-                                    displayMonth -= 1
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = {
+                                    if (displayMonth == 0) {
+                                        displayMonth = 11
+                                        displayYear -= 1
+                                    } else {
+                                        displayMonth -= 1
+                                    }
+                                }) {
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month", tint = diaryColors.darkText)
                                 }
-                            }) {
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month", tint = diaryColors.darkText)
-                            }
-                            Text(
-                                text = monthTitle,
-                                fontFamily = fonts.display,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = diaryColors.darkText
-                            )
-                            IconButton(onClick = {
-                                if (displayMonth == 11) {
-                                    displayMonth = 0
-                                    displayYear += 1
-                                } else {
-                                    displayMonth += 1
+                                Text(
+                                    text = monthTitle,
+                                    fontFamily = fonts.display,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = diaryColors.darkText
+                                )
+                                IconButton(onClick = {
+                                    if (displayMonth == 11) {
+                                        displayMonth = 0
+                                        displayYear += 1
+                                    } else {
+                                        displayMonth += 1
+                                    }
+                                }) {
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month", tint = diaryColors.darkText)
                                 }
-                            }) {
-                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month", tint = diaryColors.darkText)
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Row(modifier = Modifier.fillMaxWidth()) {
                             listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { d ->
                                 Text(
                                     text = d,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = diaryColors.softBrown,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f)
@@ -211,8 +237,8 @@ fun CalendarScreen(
                                                 .background(
                                                     when {
                                                         isSelected -> diaryColors.softPink
-                                                        dayEntries.isNotEmpty() -> diaryColors.lavender.copy(alpha = 0.55f)
-                                                        else -> diaryColors.cream
+                                                        dayEntries.isNotEmpty() -> diaryColors.lavender.copy(alpha = 0.65f)
+                                                        else -> diaryColors.cream.copy(alpha = 0.65f)
                                                     }
                                                 )
                                                 .then(
@@ -258,39 +284,47 @@ fun CalendarScreen(
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = selectedDateLabel,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = diaryColors.darkText
-                    )
-                    Button(
-                        onClick = { onCreateEntryForDate(selectedDateMillis) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = diaryColors.softPink,
-                            contentColor = diaryColors.darkText
-                        ),
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                BoutiqueCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Write")
+                        Column {
+                            Text(
+                                text = selectedDateLabel,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = diaryColors.darkText
+                            )
+                            Text(
+                                text = "${selectedEntries.size} ${if (selectedEntries.size == 1) "entry" else "entries"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = diaryColors.softBrown
+                            )
+                        }
+                        Button(
+                            onClick = { onCreateEntryForDate(selectedDateMillis) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = diaryColors.softPink,
+                                contentColor = diaryColors.darkText
+                            ),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Write")
+                        }
                     }
                 }
             }
 
             if (selectedEntries.isEmpty()) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = diaryColors.cream.copy(alpha = 0.9f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    BoutiqueCard {
                         Text(
                             text = "No memories written on $selectedDateLabel yet. Tap Write to add a page for this day!",
                             style = MaterialTheme.typography.bodyMedium,
@@ -310,10 +344,7 @@ fun CalendarScreen(
                 }
             }
 
-            item {
-                Spacer(modifier = Modifier.height(48.dp))
-                FooterCredit()
-            }
+            item { Spacer(modifier = Modifier.height(48.dp)) }
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,7 +76,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.media.MediaStorageManager
@@ -88,7 +87,7 @@ import com.example.data.model.MoodOption
 import com.example.data.model.PaperStyle
 import com.example.data.model.StickerPlacement
 import com.example.data.model.StickerType
-import com.example.ui.components.FooterCredit
+import com.example.ui.components.BoutiqueCard
 import com.example.ui.components.NotebookPaperSurface
 import com.example.ui.components.StickerBadge
 import com.example.ui.theme.LocalDiaryColors
@@ -208,101 +207,115 @@ fun DiaryEditorScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Frosted Top Bar
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = diaryColors.cream.copy(alpha = 0.90f),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, diaryColors.softPink.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onCancel) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Cancel", tint = diaryColors.darkText)
-                    }
-                    Text(
-                        text = if (existingEntry == null) "New Diary Page" else "Edit Page",
-                        fontFamily = fonts.display,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = diaryColors.darkText
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { isFavorite = !isFavorite }) {
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = diaryColors.softBrown
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onCancel) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Cancel", tint = diaryColors.darkText)
+                        }
+                        Text(
+                            text = if (existingEntry == null) "New Diary Page" else "Edit Page",
+                            fontFamily = fonts.display,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = diaryColors.darkText
                         )
                     }
-                    Button(
-                        onClick = {
-                            if (title.isBlank() && content.isBlank() && mediaItems.isEmpty()) {
-                                Toast.makeText(context, "Write something or add a memory first!", Toast.LENGTH_SHORT).show()
-                                return@Button
-                            }
-                            val now = System.currentTimeMillis()
-                            val saved = DiaryEntry(
-                                id = existingEntry?.id ?: 0L,
-                                uuid = existingEntry?.uuid ?: UUID.randomUUID().toString(),
-                                title = title.trim(),
-                                content = content.trim(),
-                                entryDateMillis = entryDateMillis,
-                                createdAt = existingEntry?.createdAt ?: now,
-                                updatedAt = now,
-                                mood = mood,
-                                category = category.ifBlank { "Personal" },
-                                tags = tags.toList(),
-                                isFavorite = isFavorite,
-                                paperStyle = paperStyle,
-                                media = mediaItems.toList(),
-                                stickers = stickers.toList()
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { isFavorite = !isFavorite }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = diaryColors.softBrown
                             )
-                            onSave(saved)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = diaryColors.softPink,
-                            contentColor = diaryColors.darkText
-                        ),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.height(48.dp).testTag("editor_save_button")
-                    ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save")
+                        }
+                        Button(
+                            onClick = {
+                                if (title.isBlank() && content.isBlank() && mediaItems.isEmpty()) {
+                                    Toast.makeText(context, "Write something or add a memory first!", Toast.LENGTH_SHORT).show()
+                                    return@Button
+                                }
+                                val now = System.currentTimeMillis()
+                                val saved = DiaryEntry(
+                                    id = existingEntry?.id ?: 0L,
+                                    uuid = existingEntry?.uuid ?: UUID.randomUUID().toString(),
+                                    title = title.trim(),
+                                    content = content.trim(),
+                                    entryDateMillis = entryDateMillis,
+                                    createdAt = existingEntry?.createdAt ?: now,
+                                    updatedAt = now,
+                                    mood = mood,
+                                    category = category.ifBlank { "Personal" },
+                                    tags = tags.toList(),
+                                    isFavorite = isFavorite,
+                                    paperStyle = paperStyle,
+                                    media = mediaItems.toList(),
+                                    stickers = stickers.toList()
+                                )
+                                onSave(saved)
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = diaryColors.softPink,
+                                contentColor = diaryColors.darkText
+                            ),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.height(48.dp).testTag("editor_save_button")
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save")
+                        }
                     }
                 }
             }
 
-            // Date & Paper Style Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.height(48.dp)
-                ) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(dateFmt.format(Date(entryDateMillis)))
-                }
-            }
+            // Date & Paper Style Card
+            BoutiqueCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Date & Paper Style", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
+                        OutlinedButton(
+                            onClick = { showDatePicker = true },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(dateFmt.format(Date(entryDateMillis)))
+                        }
+                    }
 
-            // Paper Styles
-            Text("Paper Style", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PaperStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = paperStyle == style,
-                        onClick = { paperStyle = style },
-                        label = { Text(style.displayName) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = diaryColors.softPink)
-                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PaperStyle.entries.forEach { style ->
+                            FilterChip(
+                                selected = paperStyle == style,
+                                onClick = { paperStyle = style },
+                                label = { Text(style.displayName) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = diaryColors.softPink)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -340,261 +353,268 @@ fun DiaryEditorScreen(
                 }
             }
 
-            // Mood Selector
-            Text("Mood", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MoodOption.entries.forEach { m ->
-                    FilterChip(
-                        selected = mood == m,
-                        onClick = { mood = m },
-                        label = { Text(m.label) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = diaryColors.lavender)
-                    )
-                }
-            }
-
-            // Category Selector
-            Text("Category", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DiaryCategories.defaults.forEach { cat ->
-                    FilterChip(
-                        selected = category == cat,
-                        onClick = { category = cat },
-                        label = { Text(cat) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = diaryColors.peach)
-                    )
-                }
-            }
-
-            // Tags Editor
-            Text("Tags", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = newTagInput,
-                    onValueChange = { newTagInput = it },
-                    placeholder = { Text("Add a tag (e.g. cozy)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(
-                    onClick = {
-                        val cleaned = newTagInput.trim().removePrefix("#")
-                        if (cleaned.isNotEmpty() && cleaned !in tags) {
-                            tags.add(cleaned)
-                            newTagInput = ""
+            // Mood, Category & Tags Card
+            BoutiqueCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Mood", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MoodOption.entries.forEach { m ->
+                            FilterChip(
+                                selected = mood == m,
+                                onClick = { mood = m },
+                                label = { Text(m.label) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = diaryColors.lavender)
+                            )
                         }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = diaryColors.lavender, contentColor = diaryColors.darkText),
-                    modifier = Modifier.height(48.dp)
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add tag")
-                }
-            }
-            if (tags.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tags.forEach { tag ->
-                        InputChip(
-                            selected = true,
-                            onClick = { tags.remove(tag) },
-                            label = { Text("#$tag") },
-                            trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = "Remove tag", modifier = Modifier.size(16.dp)) }
+                    }
+
+                    Text("Category", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DiaryCategories.defaults.forEach { cat ->
+                            FilterChip(
+                                selected = category == cat,
+                                onClick = { category = cat },
+                                label = { Text(cat) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = diaryColors.peach)
+                            )
+                        }
+                    }
+
+                    Text("Tags", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = newTagInput,
+                            onValueChange = { newTagInput = it },
+                            placeholder = { Text("Add a tag (e.g. cozy)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
                         )
+                        Button(
+                            onClick = {
+                                val cleaned = newTagInput.trim().removePrefix("#")
+                                if (cleaned.isNotEmpty() && cleaned !in tags) {
+                                    tags.add(cleaned)
+                                    newTagInput = ""
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = diaryColors.lavender, contentColor = diaryColors.darkText),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Add tag")
+                        }
+                    }
+                    if (tags.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            tags.forEach { tag ->
+                                InputChip(
+                                    selected = true,
+                                    onClick = { tags.remove(tag) },
+                                    label = { Text("#$tag") },
+                                    trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = "Remove tag", modifier = Modifier.size(16.dp)) }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Stickers Picker
-            Text("Page Stickers", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StickerType.entries.forEachIndexed { idx, type ->
-                    val selected = stickers.any { it.type == type }
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) diaryColors.softPink else diaryColors.cream,
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                val existing = stickers.firstOrNull { it.type == type }
-                                if (existing != null) {
-                                    stickers.remove(existing)
-                                } else {
-                                    stickers.add(
-                                        StickerPlacement(
-                                            type = type,
-                                            xFraction = 0.82f - (idx % 3) * 0.1f,
-                                            yFraction = 0.12f
-                                        )
-                                    )
+            // Stickers Card
+            BoutiqueCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Page Stickers", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        StickerType.entries.forEachIndexed { idx, type ->
+                            val selected = stickers.any { it.type == type }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) diaryColors.softPink else diaryColors.cream,
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        val existing = stickers.firstOrNull { it.type == type }
+                                        if (existing != null) {
+                                            stickers.remove(existing)
+                                        } else {
+                                            stickers.add(
+                                                StickerPlacement(
+                                                    type = type,
+                                                    xFraction = 0.82f - (idx % 3) * 0.1f,
+                                                    yFraction = 0.12f
+                                                )
+                                            )
+                                        }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StickerBadge(type = type, size = 28.dp)
+                                    Text(type.displayName, style = MaterialTheme.typography.labelSmall, color = diaryColors.darkText)
                                 }
                             }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            StickerBadge(type = type, size = 28.dp)
-                            Text(type.displayName, style = MaterialTheme.typography.labelSmall, color = diaryColors.darkText)
                         }
                     }
                 }
             }
 
-            // Mobile Media Capture & Gallery Pickers
-            Text("Photos & Videos", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                val (uri, file) = mediaStorage.createCameraImageTarget()
-                                pendingCameraImageFile = file
-                                takePictureLauncher.launch(uri)
-                            }.onFailure {
-                                Toast.makeText(context, "Camera unavailable on this device", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("take_photo_button")
-                    ) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Take Photo", style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            galleryPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("gallery_photos_button")
-                    ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gallery Photos", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                val (uri, file) = mediaStorage.createCameraVideoTarget()
-                                pendingCameraVideoFile = file
-                                captureVideoLauncher.launch(uri)
-                            }.onFailure {
-                                Toast.makeText(context, "Video camera unavailable", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("record_video_button")
-                    ) {
-                        Icon(Icons.Rounded.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Record Video", style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            galleryVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("gallery_video_button")
-                    ) {
-                        Icon(Icons.Rounded.VideoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gallery Video", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-
-            // Attached Media Cards with editable captions
-            if (mediaItems.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    mediaItems.forEachIndexed { idx, item ->
-                        val previewFile = if (item.type == MediaType.VIDEO && item.thumbnailFileName != null) {
-                            mediaStorage.getMediaFile(item.thumbnailFileName)
-                        } else {
-                            mediaStorage.getMediaFile(item.fileName)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = diaryColors.cream,
-                            shadowElevation = 2.dp,
-                            modifier = Modifier.fillMaxWidth()
+            // Mobile Media Capture & Gallery Pickers Card
+            BoutiqueCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Photos & Videos", style = MaterialTheme.typography.titleSmall, color = diaryColors.darkText)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val (uri, file) = mediaStorage.createCameraImageTarget()
+                                    pendingCameraImageFile = file
+                                    takePictureLauncher.launch(uri)
+                                }.onFailure {
+                                    Toast.makeText(context, "Camera unavailable on this device", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("take_photo_button")
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(76.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(diaryColors.lavender.copy(alpha = 0.5f))
-                                        .clickable { activeMediaPreview = item },
-                                    contentAlignment = Alignment.Center
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Take Photo", style = MaterialTheme.typography.labelMedium)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                galleryPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("gallery_photos_button")
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Gallery Photos", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val (uri, file) = mediaStorage.createCameraVideoTarget()
+                                    pendingCameraVideoFile = file
+                                    captureVideoLauncher.launch(uri)
+                                }.onFailure {
+                                    Toast.makeText(context, "Video camera unavailable", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("record_video_button")
+                        ) {
+                            Icon(Icons.Rounded.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Record Video", style = MaterialTheme.typography.labelMedium)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                galleryVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("gallery_video_button")
+                        ) {
+                            Icon(Icons.Rounded.VideoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Gallery Video", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+
+                    if (mediaItems.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            mediaItems.forEachIndexed { idx, item ->
+                                val previewFile = if (item.type == MediaType.VIDEO && item.thumbnailFileName != null) {
+                                    mediaStorage.getMediaFile(item.thumbnailFileName)
+                                } else {
+                                    mediaStorage.getMediaFile(item.fileName)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = diaryColors.cream,
+                                    shadowElevation = 2.dp,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    if (previewFile.exists()) {
-                                        AsyncImage(
-                                            model = ImageRequest.Builder(context).data(previewFile).crossfade(true).build(),
-                                            contentDescription = item.caption,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                    if (item.type == MediaType.VIDEO) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.Black.copy(alpha = 0.6f)),
+                                                .size(72.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(diaryColors.lavender.copy(alpha = 0.5f))
+                                                .clickable { activeMediaPreview = item },
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Preview video", tint = Color.White, modifier = Modifier.size(18.dp))
+                                            if (previewFile.exists()) {
+                                                AsyncImage(
+                                                    model = ImageRequest.Builder(context).data(previewFile).crossfade(true).build(),
+                                                    contentDescription = item.caption,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+                                            if (item.type == MediaType.VIDEO) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(30.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color.Black.copy(alpha = 0.6f)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Preview video", tint = Color.White, modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                        }
+
+                                        OutlinedTextField(
+                                            value = item.caption,
+                                            onValueChange = { cap ->
+                                                mediaItems[idx] = item.copy(caption = cap)
+                                            },
+                                            label = { Text("Caption") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        IconButton(onClick = { mediaItems.removeAt(idx) }) {
+                                            Icon(Icons.Rounded.Close, contentDescription = "Remove media", tint = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }
-
-                                OutlinedTextField(
-                                    value = item.caption,
-                                    onValueChange = { cap ->
-                                        mediaItems[idx] = item.copy(caption = cap)
-                                    },
-                                    label = { Text("Caption") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                IconButton(onClick = { mediaItems.removeAt(idx) }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Remove media", tint = MaterialTheme.colorScheme.error)
-                                }
                             }
                         }
                     }
                 }
             }
 
-            FooterCredit()
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 

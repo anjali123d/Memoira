@@ -1,10 +1,13 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,13 +27,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -41,6 +46,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,13 +64,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,13 +85,14 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.data.export.DiaryExportHelper
 import com.example.data.export.ExportedArtifact
 import com.example.data.media.MediaStorageManager
 import com.example.data.model.DiaryEntry
 import com.example.data.model.DiaryMediaItem
 import com.example.data.model.MediaType
+import com.example.ui.components.BoutiqueCard
 import com.example.ui.components.CuteWashiDivider
-import com.example.ui.components.FooterCredit
 import com.example.ui.components.MoodBadge
 import com.example.ui.components.NotebookPaperSurface
 import com.example.ui.components.PolaroidMediaCard
@@ -97,13 +108,16 @@ import java.util.Locale
 fun DiaryDetailScreen(
     entry: DiaryEntry,
     mediaStorage: MediaStorageManager,
+    exportHelper: DiaryExportHelper,
     lastExportedArtifact: ExportedArtifact?,
+    onDismissExportPreview: () -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
     onExportPng: () -> Unit,
     onExportPdf: () -> Unit,
+    onOpenExportedFile: (ExportedArtifact) -> Unit,
     onShareExportedFile: (ExportedArtifact) -> Unit
 ) {
     val diaryColors = LocalDiaryColors.current
@@ -125,29 +139,47 @@ fun DiaryDetailScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top Toolbar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Frosted Top Toolbar
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = diaryColors.cream.copy(alpha = 0.88f),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, diaryColors.softPink.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("detail_back_button")) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = diaryColors.darkText)
-                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("detail_back_button")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = diaryColors.darkText)
+                    }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onToggleFavorite) {
-                        Icon(
-                            imageVector = if (entry.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = diaryColors.softBrown
-                        )
-                    }
-                    IconButton(onClick = onEdit, modifier = Modifier.testTag("detail_edit_button")) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit entry", tint = diaryColors.darkText)
-                    }
-                    IconButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.testTag("detail_delete_button")) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete entry", tint = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = "Memory Page",
+                        fontFamily = fonts.cursive,
+                        fontSize = 22.sp,
+                        color = diaryColors.softBrown
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onToggleFavorite) {
+                            Icon(
+                                imageVector = if (entry.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = diaryColors.softBrown
+                            )
+                        }
+                        IconButton(onClick = onEdit, modifier = Modifier.testTag("detail_edit_button")) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit entry", tint = diaryColors.darkText)
+                        }
+                        IconButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.testTag("detail_delete_button")) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete entry", tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
@@ -165,7 +197,7 @@ fun DiaryDetailScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = diaryColors.softPink.copy(alpha = 0.85f)
+                            color = diaryColors.softPink.copy(alpha = 0.9f)
                         ) {
                             Text(
                                 text = dateFmt.format(Date(entry.entryDateMillis)),
@@ -186,7 +218,10 @@ fun DiaryDetailScreen(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         MoodBadge(mood = entry.mood)
                         Surface(shape = RoundedCornerShape(50), color = diaryColors.peach) {
                             Text(
@@ -196,7 +231,7 @@ fun DiaryDetailScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        Surface(shape = RoundedCornerShape(50), color = diaryColors.lavender.copy(alpha = 0.7f)) {
+                        Surface(shape = RoundedCornerShape(50), color = diaryColors.lavender.copy(alpha = 0.75f)) {
                             Text(
                                 text = "${entry.paperStyle.displayName} paper",
                                 style = MaterialTheme.typography.labelSmall,
@@ -233,7 +268,7 @@ fun DiaryDetailScreen(
                             entry.tags.forEach { tag ->
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = diaryColors.lavender.copy(alpha = 0.75f)
+                                    color = diaryColors.lavender.copy(alpha = 0.8f)
                                 ) {
                                     Text(
                                         text = "#$tag",
@@ -280,18 +315,18 @@ fun DiaryDetailScreen(
                 }
             }
 
-            // Export as Image (PNG) & Export as PDF
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = diaryColors.cream.copy(alpha = 0.96f),
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Export as Image (PNG) & Export as PDF Card
+            BoutiqueCard {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Export This Diary Page Offline",
                         style = MaterialTheme.typography.titleMedium,
                         color = diaryColors.darkText
+                    )
+                    Text(
+                        text = "Renders your active theme, paper texture, handwriting fonts, stickers, and Polaroids into a crisp shareable file.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = diaryColors.softBrown
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -333,22 +368,10 @@ fun DiaryDetailScreen(
                             Text("Export as PDF", style = MaterialTheme.typography.labelMedium)
                         }
                     }
-
-                    if (lastExportedArtifact != null) {
-                        OutlinedButton(
-                            onClick = { onShareExportedFile(lastExportedArtifact) },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Share / Open ${lastExportedArtifact.file.extension.uppercase()}")
-                        }
-                    }
                 }
             }
 
-            FooterCredit()
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 
@@ -374,12 +397,150 @@ fun DiaryDetailScreen(
         )
     }
 
+    lastExportedArtifact?.let { artifact ->
+        ExportPreviewDialog(
+            artifact = artifact,
+            exportHelper = exportHelper,
+            onOpenFile = { onOpenExportedFile(artifact) },
+            onShareFile = { onShareExportedFile(artifact) },
+            onDismiss = onDismissExportPreview
+        )
+    }
+
     activeMediaViewer?.let { item ->
         FullscreenMediaViewerDialog(
             mediaItem = item,
             mediaStorage = mediaStorage,
             onDismiss = { activeMediaViewer = null }
         )
+    }
+}
+
+@Composable
+private fun ExportPreviewDialog(
+    artifact: ExportedArtifact,
+    exportHelper: DiaryExportHelper,
+    onOpenFile: () -> Unit,
+    onShareFile: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val diaryColors = LocalDiaryColors.current
+    val context = LocalContext.current
+    val isPdf = artifact.file.extension.equals("pdf", ignoreCase = true)
+    var pdfBitmap by remember(artifact.file.absolutePath) { mutableStateOf<Bitmap?>(null) }
+    var loadingPreview by remember(artifact.file.absolutePath) { mutableStateOf(isPdf) }
+
+    LaunchedEffect(artifact.file.absolutePath) {
+        if (isPdf) {
+            loadingPreview = true
+            pdfBitmap = exportHelper.renderPdfFirstPagePreview(artifact.file)
+            loadingPreview = false
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = diaryColors.cream,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, diaryColors.softPink, RoundedCornerShape(26.dp))
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = diaryColors.softBrown)
+                        Text(
+                            text = if (isPdf) "PDF Export Ready" else "Image Export Ready",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = diaryColors.darkText
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close preview", tint = diaryColors.darkText)
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(diaryColors.peach.copy(alpha = 0.35f))
+                        .border(1.dp, diaryColors.softPink, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isPdf) {
+                        if (loadingPreview) {
+                            CircularProgressIndicator(color = diaryColors.softBrown)
+                        } else if (pdfBitmap != null) {
+                            Image(
+                                bitmap = pdfBitmap!!.asImageBitmap(),
+                                contentDescription = "PDF page preview",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize().padding(6.dp)
+                            )
+                        } else {
+                            Text("PDF generated (${artifact.pageCount} pages)", color = diaryColors.softBrown)
+                        }
+                    } else {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context).data(artifact.file).crossfade(true).build(),
+                            contentDescription = "PNG page preview",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().padding(6.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = buildString {
+                        append("Saved: ${artifact.displayLocation}")
+                        if (isPdf && artifact.pageCount > 1) append(" (${artifact.pageCount} pages)")
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = diaryColors.softBrown,
+                    textAlign = TextAlign.Center
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenFile,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open")
+                    }
+                    Button(
+                        onClick = onShareFile,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = diaryColors.softPink,
+                            contentColor = diaryColors.darkText
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Share")
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -400,7 +561,7 @@ fun FullscreenMediaViewerDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.94f))
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
         ) {
             if (mediaItem.type == MediaType.IMAGE) {
                 var scale by remember { mutableFloatStateOf(1f) }
@@ -464,7 +625,6 @@ fun FullscreenMediaViewerDialog(
                 onClick = onDismiss,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(16.dp)
                     .background(Color.Black.copy(alpha = 0.55f), CircleShape)
             ) {
                 Icon(Icons.Rounded.Close, contentDescription = "Close viewer", tint = Color.White)
@@ -476,7 +636,7 @@ fun FullscreenMediaViewerDialog(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(20.dp)
+                        .padding(12.dp)
                 ) {
                     Text(
                         text = mediaItem.caption,

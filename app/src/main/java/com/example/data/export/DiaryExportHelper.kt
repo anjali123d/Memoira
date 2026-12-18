@@ -6,13 +6,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
@@ -32,7 +36,6 @@ import com.example.data.model.MediaType
 import com.example.data.model.MoodOption
 import com.example.data.model.PaperStyle
 import com.example.data.model.StickerPlacement
-import com.example.data.model.StickerType
 import com.example.data.model.WallpaperPreset
 import com.example.data.security.CryptoSecurityHelper
 import com.example.ui.theme.PastelThemeExtractor
@@ -55,7 +58,8 @@ import java.util.zip.ZipOutputStream
 data class ExportedArtifact(
     val file: File,
     val savedToPublicGalleryOrDownloads: Boolean,
-    val displayLocation: String
+    val displayLocation: String,
+    val pageCount: Int = 1
 )
 
 sealed class BackupInspectResult {
@@ -96,137 +100,165 @@ class DiaryExportHelper(
             val bodyTf = loadBodyTypeface(appearance.bodyFont)
 
             val width = 1080
-            val margin = 72f
-            val contentWidth = (width - margin * 2).toInt()
+            val outerMargin = 42f
+            val innerMargin = 76f
+            val contentWidth = (width - innerMargin * 2).toInt()
 
             val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = darkText
-                textSize = 56f
+                textSize = 54f
                 typeface = displayTf
             }
             val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = darkText
-                textSize = 34f
+                textSize = 33f
                 typeface = bodyTf
             }
             val titleText = entry.title.ifBlank { "Untitled Page" }
             val titleLayout = StaticLayout.Builder.obtain(titleText, 0, titleText.length, titlePaint, contentWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(6f, 1.1f)
+                .setLineSpacing(6f, 1.12f)
                 .build()
 
             val bodyText = entry.content.ifBlank { "(No text written on this page)" }
             val bodyLayout = StaticLayout.Builder.obtain(bodyText, 0, bodyText.length, bodyPaint, contentWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(10f, 1.25f)
+                .setLineSpacing(10f, 1.28f)
                 .build()
 
-            // Calculate total height dynamically
-            val headerHeight = 260f
-            val tagsHeight = if (entry.tags.isNotEmpty()) 76f else 20f
+            val headerBottom = 262f
+            val tagsHeight = if (entry.tags.isNotEmpty()) 78f else 20f
             val mediaCount = entry.media.size
             val mediaRows = (mediaCount + 1) / 2
-            val mediaBlockHeight = if (mediaRows > 0) mediaRows * 460f + 40f else 0f
-            val footerHeight = 140f
-            val totalHeight = (headerHeight + titleLayout.height + 36f + bodyLayout.height + tagsHeight + mediaBlockHeight + footerHeight)
-                .coerceAtLeast(1350f)
+            val mediaCardW = (contentWidth - 36f) / 2f
+            val mediaCardH = mediaCardW * 1.18f
+            val mediaBlockHeight = if (mediaRows > 0) mediaRows * (mediaCardH + 34f) + 32f else 0f
+            val footerHeight = 132f
+            val totalHeight = (headerBottom + 36f + titleLayout.height + 44f + bodyLayout.height + tagsHeight + mediaBlockHeight + footerHeight)
+                .coerceAtLeast(1440f)
                 .toInt()
 
             val bitmap = Bitmap.createBitmap(width, totalHeight, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
 
-            // Paper Background
+            // 1. Cream + Soft Wallpaper Background
             canvas.drawColor(cream)
-            drawPaperPattern(canvas, width.toFloat(), totalHeight.toFloat(), entry.paperStyle, softBrown, softPink)
+            drawWallpaperOnCanvas(canvas, width.toFloat(), totalHeight.toFloat(), appearance)
 
-            // Soft Header Card
-            val headerRect = RectF(44f, 44f, width - 44f, 224f)
+            // 2. Frosted Cream Stationery Page Sheet
+            val sheetRect = RectF(outerMargin, outerMargin, width - outerMargin, totalHeight - outerMargin)
+            val sheetShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(26, Color.red(softBrown), Color.green(softBrown), Color.blue(softBrown))
+            }
+            canvas.drawRoundRect(
+                RectF(sheetRect.left + 6f, sheetRect.top + 8f, sheetRect.right + 6f, sheetRect.bottom + 8f),
+                38f, 38f, sheetShadow
+            )
+            val sheetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(238, Color.red(cream), Color.green(cream), Color.blue(cream))
+            }
+            canvas.drawRoundRect(sheetRect, 38f, 38f, sheetPaint)
+            val sheetBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = softPink
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+            }
+            canvas.drawRoundRect(sheetRect, 38f, 38f, sheetBorder)
+
+            // 3. Paper Style Lines / Dots / Grid inside Sheet
+            canvas.save()
+            canvas.clipRect(sheetRect)
+            drawPaperPattern(canvas, width.toFloat(), totalHeight.toFloat(), entry.paperStyle, softBrown, softPink)
+            canvas.restore()
+
+            // 4. Header Ribbon
+            val headerRect = RectF(innerMargin - 8f, outerMargin + 28f, width - innerMargin + 8f, headerBottom)
             val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = softPink }
-            canvas.drawRoundRect(headerRect, 36f, 36f, headerPaint)
+            canvas.drawRoundRect(headerRect, 30f, 30f, headerPaint)
 
             val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = darkText
-                textSize = 32f
+                textSize = 34f
                 typeface = cursiveTf
             }
-            canvas.drawText(dateFormatter.format(Date(entry.entryDateMillis)), 80f, 110f, datePaint)
+            canvas.drawText(dateFormatter.format(Date(entry.entryDateMillis)), innerMargin + 22f, headerRect.top + 64f, datePaint)
 
             val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = softBrown
-                textSize = 26f
+                textSize = 25f
                 typeface = bodyTf
             }
             val favLabel = if (entry.isFavorite) "  •  ★ Favorite" else ""
-            canvas.drawText("Mood: ${entry.mood.label}  •  ${entry.category}$favLabel", 80f, 165f, metaPaint)
+            canvas.drawText("Mood: ${entry.mood.label}  •  ${entry.category}$favLabel", innerMargin + 22f, headerRect.top + 114f, metaPaint)
 
-            // Stickers in top-right area
-            drawStickers(canvas, entry.stickers, width.toFloat(), totalHeight.toFloat(), softPink, lavender, peach, softBrown)
+            // Stickers
+            drawStickers(canvas, entry.stickers, width.toFloat(), headerRect.top + 70f, softPink, lavender, peach, softBrown)
 
-            // Title & Body
-            var cursorY = headerHeight
+            // 5. Title & Divider & Body
+            var cursorY = headerBottom + 44f
             canvas.save()
-            canvas.translate(margin, cursorY)
+            canvas.translate(innerMargin, cursorY)
             titleLayout.draw(canvas)
             canvas.restore()
-            cursorY += titleLayout.height + 32f
+            cursorY += titleLayout.height + 24f
 
-            // Divider ribbon
             val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = lavender
                 strokeWidth = 5f
+                strokeCap = Paint.Cap.ROUND
             }
-            canvas.drawLine(margin, cursorY - 14f, margin + 200f, cursorY - 14f, divPaint)
+            canvas.drawLine(innerMargin, cursorY, innerMargin + 220f, cursorY, divPaint)
+            cursorY += 26f
 
             canvas.save()
-            canvas.translate(margin, cursorY)
+            canvas.translate(innerMargin, cursorY)
             bodyLayout.draw(canvas)
             canvas.restore()
             cursorY += bodyLayout.height + 28f
 
-            // Tags
+            // 6. Tags
             if (entry.tags.isNotEmpty()) {
                 val tagPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = softBrown
-                    textSize = 26f
+                    textSize = 25f
                     typeface = bodyTf
                 }
                 val tagsStr = entry.tags.joinToString("   ") { "#$it" }
-                canvas.drawText(tagsStr, margin, cursorY + 24f, tagPaint)
+                canvas.drawText(tagsStr, innerMargin, cursorY + 22f, tagPaint)
                 cursorY += 72f
             }
 
-            // Polaroid Media Grid (2 columns)
+            // 7. Polaroid Media Grid (aspect-correct center-crop + EXIF orientation)
             if (entry.media.isNotEmpty()) {
-                val cardW = (contentWidth - 36f) / 2f
-                val cardH = 420f
                 entry.media.forEachIndexed { idx, mediaItem ->
                     val col = idx % 2
                     val row = idx / 2
-                    val left = margin + col * (cardW + 36f)
-                    val top = cursorY + row * (cardH + 36f)
+                    val left = innerMargin + col * (mediaCardW + 36f)
+                    val top = cursorY + row * (mediaCardH + 34f)
                     drawPolaroidOnCanvas(
                         canvas = canvas,
                         mediaItem = mediaItem,
                         left = left,
                         top = top,
-                        width = cardW,
-                        height = cardH,
+                        width = mediaCardW,
+                        height = mediaCardH,
                         softPink = softPink,
                         lavender = lavender,
                         darkText = darkText,
-                        bodyTf = bodyTf
+                        bodyTf = bodyTf,
+                        compact = false
                     )
                 }
             }
 
-            // Footer
+            // 8. Footer
             val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = softBrown
-                textSize = 24f
+                textSize = 25f
                 typeface = cursiveTf
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText("My Little Diary  •  developed by Anjali Dhapa", width / 2f, totalHeight - 52f, footerPaint)
+            canvas.drawText("My Little Diary  •  developed by Anjali Dhapa", width / 2f, totalHeight - outerMargin - 28f, footerPaint)
 
             val fileName = "MyLittleDiary_${sanitizeFilename(titleText)}_${System.currentTimeMillis()}.png"
             val outFile = File(mediaStorage.exportsDir, fileName)
@@ -239,7 +271,8 @@ class DiaryExportHelper(
             ExportedArtifact(
                 file = outFile,
                 savedToPublicGalleryOrDownloads = savedToGallery,
-                displayLocation = if (savedToGallery) "Pictures/MyLittleDiary/$fileName" else outFile.name
+                displayLocation = if (savedToGallery) "Pictures/MyLittleDiary/$fileName" else outFile.name,
+                pageCount = 1
             )
         }.getOrNull()
     }
@@ -263,7 +296,8 @@ class DiaryExportHelper(
 
             val pageW = 595
             val pageH = 842
-            val margin = 42f
+            val outerMargin = 22f
+            val margin = 44f
             val contentW = (pageW - margin * 2).toInt()
 
             val pdf = PdfDocument()
@@ -273,35 +307,57 @@ class DiaryExportHelper(
 
             fun decoratePage(c: Canvas, isFirstPage: Boolean) {
                 c.drawColor(cream)
-                drawPaperPattern(c, pageW.toFloat(), pageH.toFloat(), entry.paperStyle, softBrown, softPink, scale = 0.6f)
+                drawWallpaperOnCanvas(c, pageW.toFloat(), pageH.toFloat(), appearance)
+
+                val sheetRect = RectF(outerMargin, outerMargin, pageW - outerMargin, pageH - outerMargin)
+                val sheetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(240, Color.red(cream), Color.green(cream), Color.blue(cream))
+                }
+                c.drawRoundRect(sheetRect, 20f, 20f, sheetPaint)
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = softPink
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.5f
+                }
+                c.drawRoundRect(sheetRect, 20f, 20f, borderPaint)
+
+                c.save()
+                c.clipRect(sheetRect)
+                drawPaperPattern(c, pageW.toFloat(), pageH.toFloat(), entry.paperStyle, softBrown, softPink, scale = 0.58f)
+                c.restore()
+
                 if (isFirstPage) {
+                    val headerRect = RectF(margin - 6f, outerMargin + 16f, pageW - margin + 6f, outerMargin + 106f)
                     val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = softPink }
-                    c.drawRoundRect(RectF(28f, 28f, pageW - 28f, 128f), 20f, 20f, headerPaint)
+                    c.drawRoundRect(headerRect, 18f, 18f, headerPaint)
                     val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = darkText
                         textSize = 18f
                         typeface = cursiveTf
                     }
-                    c.drawText(dateFormatter.format(Date(entry.entryDateMillis)), 46f, 68f, datePaint)
+                    c.drawText(dateFormatter.format(Date(entry.entryDateMillis)), margin + 10f, headerRect.top + 36f, datePaint)
                     val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = softBrown
-                        textSize = 13f
+                        textSize = 12f
                         typeface = bodyTf
                     }
-                    c.drawText("Mood: ${entry.mood.label}  •  ${entry.category}", 46f, 100f, metaPaint)
-                    drawStickers(c, entry.stickers, pageW.toFloat(), pageH.toFloat(), softPink, lavender, peach, softBrown, scale = 0.65f)
+                    val favText = if (entry.isFavorite) "  •  ★ Favorite" else ""
+                    c.drawText("Mood: ${entry.mood.label}  •  ${entry.category}$favText", margin + 10f, headerRect.top + 64f, metaPaint)
+                    drawStickers(c, entry.stickers, pageW.toFloat(), headerRect.top + 42f, softPink, lavender, peach, softBrown, scale = 0.58f)
                 }
+
                 val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = softBrown
                     textSize = 11f
                     typeface = cursiveTf
                     textAlign = Paint.Align.CENTER
                 }
-                c.drawText("My Little Diary  •  Page $pageNumber  •  developed by Anjali Dhapa", pageW / 2f, pageH - 24f, footerPaint)
+                c.drawText("My Little Diary  •  Page $pageNumber  •  developed by Anjali Dhapa", pageW / 2f, pageH - outerMargin - 12f, footerPaint)
             }
 
             decoratePage(canvas, true)
-            var y = 152f
+            var y = outerMargin + 126f
+            val pageBottomLimit = pageH - outerMargin - 36f
 
             val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = darkText
@@ -310,74 +366,83 @@ class DiaryExportHelper(
             }
             val titleText = entry.title.ifBlank { "Untitled Page" }
             val titleLayout = StaticLayout.Builder.obtain(titleText, 0, titleText.length, titlePaint, contentW)
-                .setLineSpacing(2f, 1.1f)
+                .setLineSpacing(3f, 1.12f)
                 .build()
             canvas.save()
             canvas.translate(margin, y)
             titleLayout.draw(canvas)
             canvas.restore()
-            y += titleLayout.height + 16f
+            y += titleLayout.height + 12f
+
+            val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = lavender
+                strokeWidth = 3f
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(margin, y, margin + 120f, y, divPaint)
+            y += 16f
 
             val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = darkText
-                textSize = 14f
+                textSize = 13.5f
                 typeface = bodyTf
             }
             val bodyText = entry.content.ifBlank { "(No text written on this page)" }
             val bodyLayout = StaticLayout.Builder.obtain(bodyText, 0, bodyText.length, bodyPaint, contentW)
-                .setLineSpacing(4f, 1.25f)
+                .setLineSpacing(4f, 1.28f)
                 .build()
 
             for (line in 0 until bodyLayout.lineCount) {
-                val lineTop = bodyLayout.getLineTop(line)
-                val lineBottom = bodyLayout.getLineBottom(line)
-                val lineHeight = (lineBottom - lineTop).toFloat()
-                if (y + lineHeight > pageH - 60f) {
+                val lineTop = bodyLayout.getLineTop(line).toFloat()
+                val lineBottom = bodyLayout.getLineBottom(line).toFloat()
+                val lineHeight = lineBottom - lineTop
+                if (y + lineHeight > pageBottomLimit) {
                     pdf.finishPage(page)
                     pageNumber++
                     page = pdf.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNumber).create())
                     canvas = page.canvas
                     decoratePage(canvas, false)
-                    y = 48f
+                    y = outerMargin + 26f
                 }
                 val start = bodyLayout.getLineStart(line)
                 val end = bodyLayout.getLineEnd(line)
                 val lineStr = bodyText.substring(start, end).trimEnd('\n')
-                canvas.drawText(lineStr, margin, y - bodyLayout.getLineAscent(line), bodyPaint)
+                val baselineOffset = (bodyLayout.getLineBaseline(line) - bodyLayout.getLineTop(line)).toFloat()
+                canvas.drawText(lineStr, margin, y + baselineOffset, bodyPaint)
                 y += lineHeight
             }
-            y += 16f
+            y += 14f
 
             if (entry.tags.isNotEmpty()) {
-                if (y + 28f > pageH - 60f) {
+                if (y + 26f > pageBottomLimit) {
                     pdf.finishPage(page)
                     pageNumber++
                     page = pdf.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNumber).create())
                     canvas = page.canvas
                     decoratePage(canvas, false)
-                    y = 48f
+                    y = outerMargin + 26f
                 }
                 val tagPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = softBrown
-                    textSize = 12f
+                    textSize = 11.5f
                     typeface = bodyTf
                 }
                 canvas.drawText(entry.tags.joinToString("  ") { "#$it" }, margin, y + 12f, tagPaint)
-                y += 32f
+                y += 28f
             }
 
             if (entry.media.isNotEmpty()) {
                 val cardW = (contentW - 18f) / 2f
-                val cardH = 210f
+                val cardH = cardW * 1.18f
                 var idx = 0
                 while (idx < entry.media.size) {
-                    if (y + cardH > pageH - 54f) {
+                    if (y + cardH > pageBottomLimit) {
                         pdf.finishPage(page)
                         pageNumber++
                         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNumber).create())
                         canvas = page.canvas
                         decoratePage(canvas, false)
-                        y = 48f
+                        y = outerMargin + 26f
                     }
                     drawPolaroidOnCanvas(
                         canvas = canvas,
@@ -407,7 +472,7 @@ class DiaryExportHelper(
                             compact = true
                         )
                     }
-                    y += cardH + 18f
+                    y += cardH + 20f
                     idx += 2
                 }
             }
@@ -423,8 +488,28 @@ class DiaryExportHelper(
             ExportedArtifact(
                 file = outFile,
                 savedToPublicGalleryOrDownloads = savedDownloads,
-                displayLocation = if (savedDownloads) "Download/MyLittleDiary/$fileName" else outFile.name
+                displayLocation = if (savedDownloads) "Download/MyLittleDiary/$fileName" else outFile.name,
+                pageCount = pageNumber
             )
+        }.getOrNull()
+    }
+
+    suspend fun renderPdfFirstPagePreview(pdfFile: File): Bitmap? = withContext(Dispatchers.IO) {
+        if (!pdfFile.exists()) return@withContext null
+        runCatching {
+            ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    if (renderer.pageCount <= 0) return@withContext null
+                    renderer.openPage(0).use { page ->
+                        val targetW = 900
+                        val targetH = (900f * page.height / page.width.coerceAtLeast(1)).toInt().coerceAtLeast(100)
+                        val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bmp
+                    }
+                }
+            }
         }.getOrNull()
     }
 
@@ -532,7 +617,6 @@ class DiaryExportHelper(
         }
         val themesBytes = themesArray.toString(2).toByteArray(Charsets.UTF_8)
 
-        // Note: Intentionally excludes ALL security/auth credentials (PIN, password, salts, recovery secrets)
         val appearanceObj = JSONObject().apply {
             put("activeThemeId", appearance.activePalette.id)
             put("activeThemeName", appearance.activePalette.name)
@@ -552,7 +636,6 @@ class DiaryExportHelper(
         }
         val appearanceBytes = appearanceObj.toString(2).toByteArray(Charsets.UTF_8)
 
-        // First collect media & wallpaper bytes
         val mediaPayloads = linkedMapOf<String, ByteArray>()
         entries.flatMap { it.media }.forEach { item ->
             val file = mediaStorage.getMediaFile(item.fileName)
@@ -621,7 +704,6 @@ class DiaryExportHelper(
     suspend fun inspectBackupArchive(bytes: ByteArray, password: String?): BackupInspectResult = withContext(Dispatchers.IO) {
         if (bytes.isEmpty()) return@withContext BackupInspectResult.Invalid("Backup file is empty.")
 
-        // Check if encrypted JSON envelope
         val isZipHeader = bytes.size >= 2 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
         val zipBytes: ByteArray = if (!isZipHeader) {
             val jsonAttempt = runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }.getOrNull()
@@ -654,7 +736,6 @@ class DiaryExportHelper(
                 while (entry != null) {
                     if (!entry.isDirectory) {
                         val name = entry.name
-                        // Prevent zip path traversal
                         require(!name.contains("..") && !name.startsWith("/")) {
                             "Invalid archive entry path: $name"
                         }
@@ -739,7 +820,7 @@ class DiaryExportHelper(
                     activePalette = palette,
                     wallpaperPreset = WallpaperPreset.fromString(o.optString("wallpaperPreset")),
                     customWallpaperFileName = if (o.isNull("customWallpaperFileName")) null else o.optString("customWallpaperFileName"),
-                    wallpaperOpacity = o.optDouble("wallpaperOpacity", 0.35).toFloat(),
+                    wallpaperOpacity = o.optDouble("wallpaperOpacity", 0.72).toFloat(),
                     displayFont = DisplayFontChoice.fromString(o.optString("displayFont")),
                     cursiveFont = CursiveFontChoice.fromString(o.optString("cursiveFont")),
                     bodyFont = BodyFontChoice.fromString(o.optString("bodyFont"))
@@ -784,6 +865,50 @@ class DiaryExportHelper(
         }
     }
 
+    private fun drawWallpaperOnCanvas(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        appearance: AppearanceSettings
+    ) {
+        val wpBitmap: Bitmap? = when (appearance.wallpaperPreset) {
+            WallpaperPreset.FLORAL_LAVENDER -> decodeResourceScaled(R.drawable.img_wallpaper_floral, width.toInt(), height.toInt())
+            WallpaperPreset.DREAMY_CLOUDS -> decodeResourceScaled(R.drawable.img_wallpaper_dreamy, width.toInt(), height.toInt())
+            WallpaperPreset.STRAWBERRY_RIBBON -> decodeResourceScaled(R.drawable.wp_strawberry_ribbon, width.toInt(), height.toInt())
+            WallpaperPreset.AVOCADO_GARDEN -> decodeResourceScaled(R.drawable.wp_avocado_garden, width.toInt(), height.toInt())
+            WallpaperPreset.CRIMSON_BLOSSOM -> decodeResourceScaled(R.drawable.wp_crimson_blossom, width.toInt(), height.toInt())
+            WallpaperPreset.BLUSH_HEARTS -> decodeResourceScaled(R.drawable.wp_blush_hearts, width.toInt(), height.toInt())
+            WallpaperPreset.COASTAL_SHELL -> decodeResourceScaled(R.drawable.wp_coastal_shell, width.toInt(), height.toInt())
+            WallpaperPreset.CHERRY_VELVET -> decodeResourceScaled(R.drawable.wp_cherry_velvet, width.toInt(), height.toInt())
+            WallpaperPreset.LAVENDER_HILLS -> decodeResourceScaled(R.drawable.wp_lavender_hills, width.toInt(), height.toInt())
+            WallpaperPreset.CUSTOM_LOCAL -> appearance.customWallpaperFileName?.let {
+                val f = mediaStorage.getWallpaperFile(it)
+                if (f.exists()) decodeSampledBitmap(f, width.toInt(), height.toInt()) else null
+            }
+            else -> null
+        }
+
+        if (wpBitmap != null) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                alpha = (appearance.wallpaperOpacity * 240f).toInt().coerceIn(80, 240)
+            }
+            drawCenterCroppedBitmap(canvas, wpBitmap, RectF(0f, 0f, width, height), paint)
+            wpBitmap.recycle()
+        }
+    }
+
+    private fun decodeResourceScaled(resId: Int, reqW: Int, reqH: Int): Bitmap? {
+        return runCatching {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(context.resources, resId, opts)
+            var sample = 1
+            while (opts.outWidth / sample > reqW * 2 || opts.outHeight / sample > reqH * 2) {
+                sample *= 2
+            }
+            BitmapFactory.decodeResource(context.resources, resId, BitmapFactory.Options().apply { inSampleSize = sample })
+        }.getOrNull()
+    }
+
     private fun drawPaperPattern(
         canvas: Canvas,
         width: Float,
@@ -794,32 +919,32 @@ class DiaryExportHelper(
         scale: Float = 1f
     ) {
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(42, Color.red(softBrown), Color.green(softBrown), Color.blue(softBrown))
+            color = Color.argb(44, Color.red(softBrown), Color.green(softBrown), Color.blue(softBrown))
             strokeWidth = 1.6f * scale
         }
         val marginPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(120, Color.red(softPink), Color.green(softPink), Color.blue(softPink))
-            strokeWidth = 2.5f * scale
+            color = Color.argb(130, Color.red(softPink), Color.green(softPink), Color.blue(softPink))
+            strokeWidth = 2.4f * scale
         }
         when (style) {
             PaperStyle.LINED -> {
                 val step = 52f * scale
-                var y = 240f * scale
+                var y = 260f * scale
                 while (y < height - 60f * scale) {
-                    canvas.drawLine(40f * scale, y, width - 40f * scale, y, linePaint)
+                    canvas.drawLine(52f * scale, y, width - 52f * scale, y, linePaint)
                     y += step
                 }
-                canvas.drawLine(64f * scale, 40f * scale, 64f * scale, height - 40f * scale, marginPaint)
+                canvas.drawLine(68f * scale, 48f * scale, 68f * scale, height - 48f * scale, marginPaint)
             }
             PaperStyle.DOTTED -> {
-                val step = 40f * scale
+                val step = 38f * scale
                 val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(65, Color.red(softBrown), Color.green(softBrown), Color.blue(softBrown))
+                    color = Color.argb(68, Color.red(softBrown), Color.green(softBrown), Color.blue(softBrown))
                 }
-                var y = 40f * scale
-                while (y < height - 40f * scale) {
-                    var x = 40f * scale
-                    while (x < width - 40f * scale) {
+                var y = 52f * scale
+                while (y < height - 52f * scale) {
+                    var x = 52f * scale
+                    while (x < width - 52f * scale) {
                         canvas.drawCircle(x, y, 2.2f * scale, dotPaint)
                         x += step
                     }
@@ -828,14 +953,14 @@ class DiaryExportHelper(
             }
             PaperStyle.GRID -> {
                 val step = 42f * scale
-                var y = 36f * scale
-                while (y < height - 36f * scale) {
-                    canvas.drawLine(36f * scale, y, width - 36f * scale, y, linePaint)
+                var y = 48f * scale
+                while (y < height - 48f * scale) {
+                    canvas.drawLine(48f * scale, y, width - 48f * scale, y, linePaint)
                     y += step
                 }
-                var x = 36f * scale
-                while (x < width - 36f * scale) {
-                    canvas.drawLine(x, 36f * scale, x, height - 36f * scale, linePaint)
+                var x = 48f * scale
+                while (x < width - 48f * scale) {
+                    canvas.drawLine(x, 48f * scale, x, height - 48f * scale, linePaint)
                     x += step
                 }
             }
@@ -847,7 +972,7 @@ class DiaryExportHelper(
         canvas: Canvas,
         stickers: List<StickerPlacement>,
         width: Float,
-        height: Float,
+        centerY: Float,
         softPink: Int,
         lavender: Int,
         peach: Int,
@@ -855,21 +980,27 @@ class DiaryExportHelper(
         scale: Float = 1f
     ) {
         val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * scale
+        }
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = softBrown
-            textSize = 26f * scale
+            textSize = 24f * scale
             textAlign = Paint.Align.CENTER
         }
-        stickers.take(5).forEachIndexed { idx, s ->
-            val cx = (width * s.xFraction).coerceIn(60f * scale, width - 60f * scale)
-            val cy = (height * 0.14f + idx * 54f * scale).coerceAtMost(height - 90f * scale)
+        stickers.take(4).forEachIndexed { idx, s ->
+            val cx = width - (96f + idx * 54f) * scale
+            val cy = centerY
             badgePaint.color = when (idx % 3) {
                 0 -> lavender
                 1 -> peach
                 else -> softPink
             }
-            canvas.drawCircle(cx, cy, 24f * scale, badgePaint)
-            canvas.drawText(s.type.emojiFallback, cx, cy + 9f * scale, textPaint)
+            canvas.drawCircle(cx, cy, 22f * scale, badgePaint)
+            canvas.drawCircle(cx, cy, 22f * scale, borderPaint)
+            canvas.drawText(s.type.emojiFallback, cx, cy + 8f * scale, textPaint)
         }
     }
 
@@ -884,16 +1015,23 @@ class DiaryExportHelper(
         lavender: Int,
         darkText: Int,
         bodyTf: Typeface,
-        compact: Boolean = false
+        compact: Boolean
     ) {
         val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(30, 81, 67, 74)
+            color = Color.argb(36, 81, 67, 74)
         }
         val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(45, 139, 113, 104)
+            style = Paint.Style.STROKE
+            strokeWidth = if (compact) 0.8f else 1.5f
+        }
         val pad = if (compact) 8f else 14f
-        val captionArea = if (compact) 34f else 64f
+        val captionArea = if (compact) 34f else 66f
+        val frameRect = RectF(left, top, left + width, top + height)
         canvas.drawRoundRect(RectF(left + 4f, top + 6f, left + width + 4f, top + height + 6f), 12f, 12f, shadowPaint)
-        canvas.drawRoundRect(RectF(left, top, left + width, top + height), 12f, 12f, framePaint)
+        canvas.drawRoundRect(frameRect, 12f, 12f, framePaint)
+        canvas.drawRoundRect(frameRect, 12f, 12f, borderPaint)
 
         val imgRect = RectF(left + pad, top + pad, left + width - pad, top + height - captionArea)
         val fileName = if (mediaItem.type == MediaType.VIDEO) {
@@ -903,11 +1041,11 @@ class DiaryExportHelper(
         }
         val imgFile = fileName?.let { mediaStorage.getMediaFile(it) }
         val bmp = if (imgFile != null && imgFile.exists()) {
-            decodeSampledBitmap(imgFile, imgRect.width().toInt().coerceAtLeast(100), imgRect.height().toInt().coerceAtLeast(100))
+            decodeOrientationCorrectedBitmap(imgFile, imgRect.width().toInt().coerceAtLeast(160), imgRect.height().toInt().coerceAtLeast(160))
         } else null
 
         if (bmp != null) {
-            canvas.drawBitmap(bmp, null, imgRect, null)
+            drawCenterCroppedBitmap(canvas, bmp, imgRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             bmp.recycle()
         } else {
             val placeholderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lavender }
@@ -915,7 +1053,7 @@ class DiaryExportHelper(
         }
 
         if (mediaItem.type == MediaType.VIDEO) {
-            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(170, 81, 67, 74) }
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(175, 81, 67, 74) }
             canvas.drawCircle(imgRect.centerX(), imgRect.centerY(), if (compact) 16f else 28f, badgePaint)
             val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -925,15 +1063,17 @@ class DiaryExportHelper(
             canvas.drawText("▶", imgRect.centerX(), imgRect.centerY() + (if (compact) 4f else 8f), labelPaint)
         }
 
-        // Washi tape strip on top center
         val tapePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(210, Color.red(softPink), Color.green(softPink), Color.blue(softPink))
+            color = Color.argb(220, Color.red(softPink), Color.green(softPink), Color.blue(softPink))
         }
         val tapeW = width * 0.34f
         val tapeH = if (compact) 12f else 22f
         canvas.save()
-        canvas.rotate(-6f, left + width / 2f, top)
-        canvas.drawRect(left + (width - tapeW) / 2f, top - tapeH / 2f, left + (width + tapeW) / 2f, top + tapeH / 2f, tapePaint)
+        canvas.rotate(-5f, left + width / 2f, top)
+        canvas.drawRoundRect(
+            RectF(left + (width - tapeW) / 2f, top - tapeH / 2f, left + (width + tapeW) / 2f, top + tapeH / 2f),
+            4f, 4f, tapePaint
+        )
         canvas.restore()
 
         val capText = mediaItem.caption.ifBlank {
@@ -941,12 +1081,59 @@ class DiaryExportHelper(
         }
         val capPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = darkText
-            textSize = if (compact) 10f else 22f
+            textSize = if (compact) 10.5f else 21f
             typeface = bodyTf
             textAlign = Paint.Align.CENTER
         }
-        val truncated = if (capText.length > 28) capText.take(26) + "…" else capText
+        val truncated = if (capText.length > 26) capText.take(24) + "…" else capText
         canvas.drawText(truncated, left + width / 2f, top + height - (if (compact) 12f else 22f), capPaint)
+    }
+
+    private fun drawCenterCroppedBitmap(canvas: Canvas, bmp: Bitmap, dst: RectF, paint: Paint) {
+        val bw = bmp.width.toFloat()
+        val bh = bmp.height.toFloat()
+        if (bw <= 0f || bh <= 0f || dst.width() <= 0f || dst.height() <= 0f) return
+
+        val dstRatio = dst.width() / dst.height()
+        val bmpRatio = bw / bh
+        val srcRect = if (bmpRatio > dstRatio) {
+            val cropW = bh * dstRatio
+            val left = ((bw - cropW) / 2f).toInt()
+            Rect(left, 0, (left + cropW).toInt(), bmp.height)
+        } else {
+            val cropH = bw / dstRatio
+            val top = ((bh - cropH) / 2f).toInt()
+            Rect(0, top, bmp.width, (top + cropH).toInt())
+        }
+        canvas.save()
+        canvas.clipRect(dst)
+        canvas.drawBitmap(bmp, srcRect, dst, paint)
+        canvas.restore()
+    }
+
+    private fun decodeOrientationCorrectedBitmap(file: File, reqW: Int, reqH: Int): Bitmap? {
+        val raw = decodeSampledBitmap(file, reqW, reqH) ?: return null
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            else -> return raw
+        }
+        return runCatching {
+            val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            if (rotated != raw) raw.recycle()
+            rotated
+        }.getOrDefault(raw)
     }
 
     private fun decodeSampledBitmap(file: File, reqW: Int, reqH: Int): Bitmap? {
@@ -954,7 +1141,9 @@ class DiaryExportHelper(
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, opts)
             var sample = 1
-            while (opts.outWidth / sample > reqW * 2 || opts.outHeight / sample > reqH * 2) {
+            val safeW = reqW.coerceAtLeast(100)
+            val safeH = reqH.coerceAtLeast(100)
+            while (opts.outWidth / sample > safeW * 2 || opts.outHeight / sample > safeH * 2) {
                 sample *= 2
             }
             BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {

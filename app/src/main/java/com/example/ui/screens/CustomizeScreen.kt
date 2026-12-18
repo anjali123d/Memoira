@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,8 +47,6 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -61,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -71,24 +71,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import com.example.data.model.AppearanceSettings
 import com.example.data.model.BodyFontChoice
+import com.example.data.model.CuratedImageTheme
 import com.example.data.model.CursiveFontChoice
 import com.example.data.model.DiaryThemePalette
 import com.example.data.model.DisplayFontChoice
 import com.example.data.model.RecoveryMethod
 import com.example.data.model.SecuritySettings
 import com.example.data.model.WallpaperPreset
-import com.example.ui.components.FooterCredit
+import com.example.ui.components.BoutiqueCard
+import com.example.ui.components.drawableResId
 import com.example.ui.theme.LocalDiaryColors
 import com.example.ui.theme.LocalDiaryFonts
 import com.example.ui.theme.PastelThemeExtractor
@@ -120,6 +126,7 @@ fun CustomizeScreen(
     customThemes: List<DiaryThemePalette>,
     security: SecuritySettings,
     onApplyPalette: (DiaryThemePalette) -> Unit,
+    onApplyThemeWithWallpaper: (DiaryThemePalette, WallpaperPreset) -> Unit,
     onSaveCustomPalette: (DiaryThemePalette) -> Unit,
     onDeleteCustomPalette: (String) -> Unit,
     onExtractThemeFromImage: (Uri, String, (DiaryThemePalette) -> Unit) -> Unit,
@@ -189,35 +196,69 @@ fun CustomizeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text(
-                    text = "Aesthetic Studio",
-                    fontFamily = fonts.cursive,
-                    fontSize = 30.sp,
-                    color = diaryColors.darkText
-                )
-                Text(
-                    text = "Customize themes, extract colors from photos, pick wallpapers, fonts, and lock preferences offline.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = diaryColors.softBrown
-                )
+                BoutiqueCard {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        diaryColors.softPink.copy(alpha = 0.45f),
+                                        diaryColors.lavender.copy(alpha = 0.35f),
+                                        diaryColors.peach.copy(alpha = 0.35f)
+                                    )
+                                )
+                            )
+                            .padding(18.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Aesthetic Studio",
+                                fontFamily = fonts.cursive,
+                                fontSize = 32.sp,
+                                color = diaryColors.darkText
+                            )
+                            Text(
+                                text = "Curated image themes, live wallpaper softness, custom pastel palettes, fonts & privacy lock.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = diaryColors.softBrown
+                            )
+                        }
+                    }
+                }
             }
 
             // 1. Themes & Image-to-Theme Extraction
             item {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = diaryColors.cream),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                BoutiqueCard {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.ColorLens, contentDescription = null, tint = diaryColors.softBrown)
                             Text("Themes & Palette Customizer", style = MaterialTheme.typography.titleLarge, color = diaryColors.darkText)
                         }
 
+                        // Curated Image Themes (Theme + Matching Wallpaper)
+                        Text("Curated Image Themes (Theme + Wallpaper)", style = MaterialTheme.typography.labelLarge, color = diaryColors.softBrown)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            DiaryThemePalette.CuratedImageThemes.forEach { curated ->
+                                CuratedImageThemeCard(
+                                    theme = curated,
+                                    selected = appearance.activePalette.id == curated.palette.id &&
+                                        appearance.wallpaperPreset == curated.wallpaper,
+                                    onClick = {
+                                        draftPalette = curated.palette
+                                        customThemeName = curated.palette.name
+                                        onApplyThemeWithWallpaper(curated.palette, curated.wallpaper)
+                                    }
+                                )
+                            }
+                        }
+
                         // Built-in & Saved Themes
-                        Text("Built-in Presets", style = MaterialTheme.typography.labelLarge, color = diaryColors.softBrown)
+                        Text("Classic Pastel Presets", style = MaterialTheme.typography.labelLarge, color = diaryColors.softBrown)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -290,6 +331,7 @@ fun CustomizeScreen(
                                     color = diaryColors.cream,
                                     shadowElevation = 1.dp,
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(16.dp))
                                         .border(1.dp, diaryColors.softBrown.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                                         .clickable { editingSlot = slot }
@@ -391,12 +433,7 @@ fun CustomizeScreen(
 
             // 2. Wallpapers
             item {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = diaryColors.cream),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                BoutiqueCard {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.Wallpaper, contentDescription = null, tint = diaryColors.softBrown)
@@ -418,14 +455,14 @@ fun CustomizeScreen(
                         }
 
                         Text(
-                            text = "Wallpaper Softness (${(appearance.wallpaperOpacity * 100).toInt()}%)",
+                            text = "Wallpaper Visibility (${(appearance.wallpaperOpacity * 100).toInt()}%)",
                             style = MaterialTheme.typography.labelLarge,
                             color = diaryColors.softBrown
                         )
                         Slider(
-                            value = appearance.wallpaperOpacity,
+                            value = appearance.wallpaperOpacity.coerceIn(0.15f, 1.0f),
                             onValueChange = { op -> onSelectWallpaper(appearance.wallpaperPreset, op) },
-                            valueRange = 0.1f..0.85f,
+                            valueRange = 0.15f..1.0f,
                             colors = SliderDefaults.colors(
                                 thumbColor = diaryColors.softBrown,
                                 activeTrackColor = diaryColors.softPink
@@ -437,7 +474,7 @@ fun CustomizeScreen(
                                 wallpaperPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("upload_wallpaper_button")
                         ) {
                             Icon(Icons.Rounded.Image, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -449,12 +486,7 @@ fun CustomizeScreen(
 
             // 3. Offline Font Pairings
             item {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = diaryColors.cream),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                BoutiqueCard {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.FontDownload, contentDescription = null, tint = diaryColors.softBrown)
@@ -531,12 +563,7 @@ fun CustomizeScreen(
 
             // 4. Privacy & App Lock Controls
             item {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = diaryColors.cream),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                BoutiqueCard {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Rounded.Lock, contentDescription = null, tint = diaryColors.softBrown)
@@ -668,8 +695,7 @@ fun CustomizeScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(48.dp))
-                FooterCredit()
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -887,6 +913,109 @@ fun CustomizeScreen(
 }
 
 @Composable
+private fun CuratedImageThemeCard(
+    theme: CuratedImageTheme,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val diaryColors = LocalDiaryColors.current
+    val drawableRes = theme.wallpaper.drawableResId()
+    val pink = Color(PastelThemeExtractor.parseHexColor(theme.palette.softPinkHex, 0xFFF6DCE5.toInt()))
+    val lav = Color(PastelThemeExtractor.parseHexColor(theme.palette.lavenderHex, 0xFFE8DFF5.toInt()))
+    val peach = Color(PastelThemeExtractor.parseHexColor(theme.palette.peachHex, 0xFFF8E4D5.toInt()))
+    val darkText = Color(PastelThemeExtractor.parseHexColor(theme.palette.darkTextHex, 0xFF51434A.toInt()))
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) pink.copy(alpha = 0.6f) else diaryColors.cream,
+        shadowElevation = if (selected) 5.dp else 2.dp,
+        modifier = Modifier
+            .width(134.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .border(
+                width = if (selected) 2.5.dp else 1.dp,
+                color = if (selected) diaryColors.softBrown else diaryColors.softPink.copy(alpha = 0.8f),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable(onClick = onClick)
+            .testTag("curated_theme_${theme.palette.id}")
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(pink.copy(alpha = 0.4f))
+            ) {
+                if (drawableRes != null) {
+                    Image(
+                        painter = painterResource(id = drawableRes),
+                        contentDescription = theme.palette.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(diaryColors.cream.copy(alpha = 0.92f))
+                            .border(1.dp, diaryColors.softBrown, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = "Active theme",
+                            tint = diaryColors.softBrown,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(diaryColors.cream.copy(alpha = 0.9f))
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(pink, lav, peach, darkText).forEach { swatch ->
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(swatch)
+                        )
+                    }
+                }
+            }
+            Text(
+                text = theme.palette.name,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = diaryColors.darkText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = theme.subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = diaryColors.softBrown,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun ThemePresetChip(
     palette: DiaryThemePalette,
     selected: Boolean,
@@ -903,6 +1032,7 @@ private fun ThemePresetChip(
         color = if (selected) diaryColors.softPink.copy(alpha = 0.7f) else diaryColors.cream,
         shadowElevation = 2.dp,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(18.dp))
             .border(
                 width = if (selected) 2.dp else 1.dp,

@@ -3,6 +3,7 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -12,10 +13,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +44,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -68,6 +73,7 @@ import androidx.navigation.navArgument
 import com.example.data.export.ExportedArtifact
 import com.example.ui.DiaryViewModel
 import com.example.ui.components.DiaryWallpaperBackdrop
+import com.example.ui.components.FooterCredit
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.CustomizeScreen
 import com.example.ui.screens.DiaryDetailScreen
@@ -243,6 +249,19 @@ private fun MyLittleDiaryMainShell(viewModel: DiaryViewModel) {
         context.startActivity(Intent.createChooser(shareIntent, "Share Diary Page"))
     }
 
+    fun openExportedArtifact(artifact: ExportedArtifact) {
+        val uri = viewModel.repository.mediaStorage.getShareUri(artifact.file)
+        val mime = if (artifact.file.extension.equals("pdf", ignoreCase = true)) "application/pdf" else "image/png"
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val opened = runCatching { context.startActivity(viewIntent) }.isSuccess
+        if (!opened) {
+            Toast.makeText(context, "No viewer app found; use Share to save or open.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     DiaryWallpaperBackdrop(
         appearance = appearance,
         mediaStorage = viewModel.repository.mediaStorage
@@ -271,39 +290,53 @@ private fun MyLittleDiaryMainShell(viewModel: DiaryViewModel) {
                     }
                 },
                 bottomBar = {
-                    if (showMainTabs && !useRail) {
-                        NavigationBar(
-                            containerColor = diaryColors.cream.copy(alpha = 0.96f),
-                            tonalElevation = 4.dp
+                    Surface(
+                        color = diaryColors.cream.copy(alpha = 0.96f),
+                        tonalElevation = 4.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
                         ) {
-                            MainTab.entries.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(MainTab.DIARY.route) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
+                            if (showMainTabs && !useRail) {
+                                NavigationBar(
+                                    containerColor = Color.Transparent,
+                                    tonalElevation = 0.dp,
+                                    windowInsets = WindowInsets(0, 0, 0, 0)
+                                ) {
+                                    MainTab.entries.forEach { tab ->
+                                        val selected = currentRoute == tab.route
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = {
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(MainTab.DIARY.route) { saveState = true }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                    contentDescription = tab.label
+                                                )
+                                            },
+                                            label = { Text(tab.label) },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = diaryColors.darkText,
+                                                selectedTextColor = diaryColors.darkText,
+                                                indicatorColor = diaryColors.softPink,
+                                                unselectedIconColor = diaryColors.softBrown,
+                                                unselectedTextColor = diaryColors.softBrown
+                                            ),
+                                            modifier = Modifier.testTag("nav_${tab.route}")
                                         )
-                                    },
-                                    label = { Text(tab.label) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = diaryColors.darkText,
-                                        selectedTextColor = diaryColors.darkText,
-                                        indicatorColor = diaryColors.softPink,
-                                        unselectedIconColor = diaryColors.softBrown,
-                                        unselectedTextColor = diaryColors.softBrown
-                                    ),
-                                    modifier = Modifier.testTag("nav_${tab.route}")
-                                )
+                                    }
+                                }
                             }
+                            FooterCredit()
                         }
                     }
                 }
@@ -396,6 +429,7 @@ private fun MyLittleDiaryMainShell(viewModel: DiaryViewModel) {
                                 customThemes = customThemes,
                                 security = security,
                                 onApplyPalette = viewModel::applyPalette,
+                                onApplyThemeWithWallpaper = viewModel::applyThemeWithWallpaper,
                                 onSaveCustomPalette = viewModel::saveCustomPalette,
                                 onDeleteCustomPalette = viewModel::deleteCustomPalette,
                                 onExtractThemeFromImage = viewModel::extractThemeFromImage,
@@ -442,7 +476,9 @@ private fun MyLittleDiaryMainShell(viewModel: DiaryViewModel) {
                                 DiaryDetailScreen(
                                     entry = current,
                                     mediaStorage = viewModel.repository.mediaStorage,
+                                    exportHelper = viewModel.repository.exportHelper,
                                     lastExportedArtifact = lastExportedArtifact,
+                                    onDismissExportPreview = viewModel::clearLastExportedArtifact,
                                     onBack = { navController.popBackStack() },
                                     onEdit = {
                                         navController.navigate("editor/${current.id}/${current.entryDateMillis}")
@@ -455,6 +491,7 @@ private fun MyLittleDiaryMainShell(viewModel: DiaryViewModel) {
                                     onToggleFavorite = { viewModel.toggleFavorite(current) },
                                     onExportPng = { viewModel.exportEntryPng(current) },
                                     onExportPdf = { viewModel.exportEntryPdf(current) },
+                                    onOpenExportedFile = ::openExportedArtifact,
                                     onShareExportedFile = ::shareArtifact
                                 )
                             }
